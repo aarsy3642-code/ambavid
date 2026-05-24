@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simulasi Video Call</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background-color: #1a1a1a;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            color: white;
+            overflow: hidden;
+        }
+
+        .phone-container {
+            width: 100%;
+            max-width: 410px;
+            height: 100%;
+            max-height: 820px;
+            background: #000;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            overflow: hidden;
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+
+        /* Layar Utama (Kamera Teman) */
+        .main-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background: #252525;
+        }
+
+        #friendVideo {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transform: scaleX(-1); /* Efek mirror kamera depan */
+            display: none;
+        }
+
+        .placeholder-text {
+            text-align: center;
+            padding: 20px;
+            font-size: 1.1rem;
+            color: #aaa;
+            z-index: 2;
+        }
+
+        /* Overlay Interface */
+        .interface {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 10;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 30px 20px;
+            pointer-events: none; /* Supaya klik tidak terhalang */
+        }
+
+        .header {
+            text-align: center;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.6);
+        }
+
+        .header h1 {
+            font-size: 1.5rem;
+            margin-bottom: 5px;
+        }
+
+        .header p {
+            font-size: 0.9rem;
+            color: #00ff66;
+            font-weight: bold;
+        }
+
+        /* Tombol Kontrol */
+        .controls {
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            width: 100%;
+            pointer-events: auto; /* Aktifkan klik di area tombol */
+        }
+
+        .btn {
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            border: none;
+            cursor: pointer;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-weight: bold;
+            transition: transform 0.2s;
+        }
+
+        .btn:active {
+            transform: scale(0.9);
+        }
+
+        .btn-accept {
+            background-color: #2ecc71;
+            color: white;
+            box-shadow: 0 4px 15px rgba(46, 204, 113, 0.4);
+        }
+
+        .btn-decline {
+            background-color: #e74c3c;
+            color: white;
+            box-shadow: 0 4px 15px rgba(231, 76, 60, 0.4);
+        }
+
+        /* Animasi berkedip untuk status stanby */
+        .blink {
+            animation: opacityBlink 1.5s infinite;
+        }
+
+        @keyframes opacityBlink {
+            0% { opacity: 0.4; }
+            50% { opacity: 1; }
+            100% { opacity: 0.4; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="phone-container">
+        <!-- Area Video Utama -->
+        <div class="main-screen">
+            <div id="placeholder" class="placeholder-text">
+                <p class="blink">Menunggu panggilan diterima...</p>
+                <p style="font-size: 0.8rem; margin-top: 10px; color: #777;">Klik tombol hijau di bawah untuk mengizinkan kamera</p>
+            </div>
+            <video id="friendVideo" autoplay playsinline></video>
+        </div>
+
+        <!-- Lapisan UI Atas & Bawah -->
+        <div class="interface">
+            <div class="header">
+                <h1 id="statusName">Teman Kamu</h1>
+                <p id="statusCall" style="color: #ffcc00;">Memanggil...</p>
+            </div>
+
+            <div class="controls">
+                <!-- Tombol Izinkan / Jawab -->
+                <button class="btn btn-accept" id="startBtn" onclick="initiateCall()">
+                    <!-- Icon Telepon (Sederhana via teks) -->
+                    <span style="font-size: 1.5rem;">📞</span>
+                </button>
+                <!-- Tombol Tolak / Matikan -->
+                <button class="btn btn-decline" id="stopBtn" onclick="endCall()">
+                    <span style="font-size: 1.5rem;">❌</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let localStream = null;
+        const videoElement = document.getElementById('friendVideo');
+        const placeholder = document.getElementById('placeholder');
+        const statusCall = document.getElementById('statusCall');
+
+        async function initiateCall() {
+            try {
+                // Meminta izin akses kamera dan audio ke browser
+                localStream = await navigator.mediaDevices.getUserMedia({ 
+                    video: {
+                        facingMode: "user" // Mengutamakan kamera depan jika di HP
+                    }, 
+                    audio: true 
+                });
+                
+                // Jika diizinkan, pasang stream kamera ke elemen video
+                videoElement.srcObject = localStream;
+                
+                // Sembunyikan placeholder, tampilkan video
+                placeholder.style.display = 'none';
+                videoElement.style.display = 'block';
+                
+                // Ubah status UI
+                statusCall.innerText = 'Terhubung';
+                statusCall.style.color = '#00ff66';
+                document.getElementById('startBtn').style.display = 'none'; // Sembunyikan tombol jawab
+                
+            } catch (error) {
+                console.error("Gagal mengakses kamera:", error);
+                alert("Waduh, izin kamera ditolak atau perangkat tidak mendukung.");
+                statusCall.innerText = 'Gagal Terhubung';
+                statusCall.style.color = '#e74c3c';
+            }
+        }
+
+        function endCall() {
+            // Hentikan semua track kamera dan audio jika sedang berjalan
+            if (localStream) {
+                localStream.getTracks().forEach(track => track.stop());
+            }
+            
+            // Kembalikan tampilan ke awal
+            videoElement.srcObject = null;
+            videoElement.style.display = 'none';
+            placeholder.style.display = 'flex';
+            
+            statusCall.innerText = 'Panggilan Berakhir';
+            statusCall.style.color = '#e74c3c';
+            document.getElementById('startBtn').style.display = 'flex'; // Munculkan kembali tombol jawab
+        }
+    </script>
+</body>
+</html>
